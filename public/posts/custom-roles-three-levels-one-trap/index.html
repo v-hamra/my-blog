@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en" dir="auto" data-theme="dark">
+
+<head><script src="/livereload.js?mindelay=10&amp;v=2&amp;port=1313&amp;path=livereload" data-no-instant defer></script><meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+<meta name="robots" content="index, follow">
+<title>Custom Roles in GitHub Enterprise: Three Levels and One Common Trap | Beyond the Defaults</title>
+<meta name="keywords" content="github-enterprise, governance, custom-roles, platform-engineering">
+<meta name="description" content="There are three different kinds of custom roles in GitHub Enterprise, and they have very different scopes. Pick the wrong one and you either over-grant access or sentence someone to manual assignment across hundreds of repos.">
+<meta name="author" content="Virginia">
+<link rel="canonical" href="http://localhost:1313/posts/custom-roles-three-levels-one-trap/">
+<link crossorigin="anonymous" href="/assets/css/stylesheet.5a82a103926bdc4515502c2f1b2461642f48df8431ce9c5a3aec0de627885382.css" integrity="sha256-WoKhA5Jr3EUVUCwvGyRhZC9I34QxzpxaOuwN5ieIU4I=" rel="preload stylesheet" as="style">
+<link rel="icon" href="http://localhost:1313/favicon.ico">
+<link rel="icon" type="image/png" sizes="16x16" href="http://localhost:1313/favicon-16x16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="http://localhost:1313/favicon-32x32.png">
+<link rel="apple-touch-icon" href="http://localhost:1313/apple-touch-icon.png">
+<link rel="mask-icon" href="http://localhost:1313/safari-pinned-tab.svg">
+<meta name="theme-color" content="#2e2e33">
+<meta name="msapplication-TileColor" content="#2e2e33">
+<link rel="alternate" hreflang="en" href="http://localhost:1313/posts/custom-roles-three-levels-one-trap/">
+<noscript>
+    <style>
+        #theme-toggle,
+        .top-link {
+            display: none;
+        }
+
+    </style>
+</noscript>
+<script>
+    if (localStorage.getItem("pref-theme") === "light") {
+        document.querySelector("html").dataset.theme = 'light';
+    }
+
+</script><meta property="og:url" content="http://localhost:1313/posts/custom-roles-three-levels-one-trap/">
+  <meta property="og:site_name" content="Beyond the Defaults">
+  <meta property="og:title" content="Custom Roles in GitHub Enterprise: Three Levels and One Common Trap">
+  <meta property="og:description" content="There are three different kinds of custom roles in GitHub Enterprise, and they have very different scopes. Pick the wrong one and you either over-grant access or sentence someone to manual assignment across hundreds of repos.">
+  <meta property="og:locale" content="en_us">
+  <meta property="og:type" content="article">
+    <meta property="article:section" content="posts">
+    <meta property="article:published_time" content="2026-06-15T00:00:00+00:00">
+    <meta property="article:modified_time" content="2026-06-15T00:00:00+00:00">
+    <meta property="article:tag" content="Github-Enterprise">
+    <meta property="article:tag" content="Governance">
+    <meta property="article:tag" content="Custom-Roles">
+    <meta property="article:tag" content="Platform-Engineering">
+
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Custom Roles in GitHub Enterprise: Three Levels and One Common Trap">
+  <meta name="twitter:description" content="There are three different kinds of custom roles in GitHub Enterprise, and they have very different scopes. Pick the wrong one and you either over-grant access or sentence someone to manual assignment across hundreds of repos.">
+
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position":  1 ,
+      "name": "Posts",
+      "item": "http://localhost:1313/posts/"
+    }, 
+    {
+      "@type": "ListItem",
+      "position":  2 ,
+      "name": "Custom Roles in GitHub Enterprise: Three Levels and One Common Trap",
+      "item": "http://localhost:1313/posts/custom-roles-three-levels-one-trap/"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Custom Roles in GitHub Enterprise: Three Levels and One Common Trap",
+  "name": "Custom Roles in GitHub Enterprise: Three Levels and One Common Trap",
+  "description": "There are three different kinds of custom roles in GitHub Enterprise, and they have very different scopes. Pick the wrong one and you either over-grant access or sentence someone to manual assignment across hundreds of repos.",
+  "keywords": [
+    "github-enterprise", "governance", "custom-roles", "platform-engineering"
+  ],
+  "articleBody": "A few weeks ago I was sitting in on a customer call where a colleague made a recommendation that initially sounded reasonable but kept nagging at me afterwards. The customer wanted a small group of security engineers to be able to manage code scanning results and webhooks across a handful of repositories. My colleague’s advice: “create the team in each repository where you need this role to apply, because the custom role with repo-level permissions only works at assignment at that level.”\nThe advice wasn’t wrong — but it was answering a different question than the one I would have asked. The reason the recommendation stuck in my head is that there are actually three different kinds of custom roles in GitHub Enterprise, and they have very different scopes. Pick the wrong one and you either over-grant access to the entire organization, or you sentence someone to assigning the role manually across hundreds of repositories every time the team grows. Pick the right one and a single assignment covers exactly what you need.\nThis post is the explainer I wish someone had given me when I first encountered this.\nThe three levels at a glance GitHub Enterprise lets you define custom roles at three different scopes:\nLevel Scope of the permissions Where the role lives Who can create it Custom enterprise role Enterprise-level settings (audit log, creating orgs, billing-adjacent) Enterprise account Enterprise owners Custom organization role Org settings + (optionally) all current and future repositories in that org Organization Org owners (or members with the right base permission) Custom repository role A specific repository’s actions only — issues, PRs, secrets, code scanning, webhooks, etc. Organization (defined once, assigned per repo) Org owners The trap is that all three are configured under “custom roles” in the UI, and all three work by inheriting a base role and adding extra permissions on top. The user experience makes them feel similar. But the scope of where the role applies is fundamentally different in each case, and that difference is where governance decisions live.\nCustom organization roles — broader than they look When I started looking at custom organization roles I assumed they were limited to organization settings — things like “view audit log” or “manage billing.” That’s how they were originally introduced. But GitHub has since expanded them to also include repository permissions, applied across the entire org.\nFrom the GitHub Docs on custom organization roles:\n“You can also create a custom organization role that includes permissions for repositories. Repository permissions grant access to all current and future repositories in the organization.” — About custom organization roles\nThe combination works like this: you pick a base repository role (Read, Triage, Write, Maintain, Admin) and you can layer additional permissions on top. The role is then assignable to a team or a user once, and it covers every repository in the organization, including ones that don’t exist yet.\nThis is a big deal for governance. If your security team needs to manage code scanning results across the entire org, a custom organization role that combines Triage (base) + delete code scanning results (additional) gets the job done with one role and one team assignment. Add a new repo tomorrow — the role applies automatically.\nThe “additional repository permissions on a custom organization role” capability is currently labeled public preview in the GitHub Docs, so worth verifying it’s still where you expect it to be when you read this. The docs themselves note: “Adding repository permissions to a custom organization role is currently in public preview and subject to change.”\nCustom repository roles — surgical, per-repo Custom repository roles are different. They’re defined at the org level (so the role definition is reusable), but they only apply to specific repositories you assign them to. From the docs:\n“Custom organization roles differ from repository roles by granting permissions across all current and future repositories in the organization. Custom repository roles, however, allow you to grant permissions to specific repositories within the organization.” — About custom repository roles\nThe mechanic: you create the role once, then for each repository where it should apply, you assign it to an individual or a team at the repository’s settings level. This is the part that triggered my colleague’s recommendation. If you want the role on five repos, you assign it five times. If you want it on a thousand repos and you don’t already have a team that has access to all of them, you have a real operational problem.\nCustom repository roles are the right tool when:\nThe permission set should apply to a known, bounded subset of repositories, not the whole org. Different repos need different permission combinations (e.g., contractors with limited write on repo A, full triage on repo B). You need to delegate the assignment decision to repository admins rather than centralizing it at the org level. They’re the wrong tool when you actually want “everywhere in the org” — that’s what custom organization roles are for, and it’s the exact mistake that leads to the “create the team in each repo” workaround.\nCustom enterprise roles — the new top-level Custom enterprise roles are a more recent addition (still labeled in preview at the time of writing) and they exist at the enterprise account scope. Their permission set is explicitly not about repositories — it’s about the enterprise-level operations that normally only an enterprise owner can perform. Things like viewing the enterprise audit log, creating new organizations, or managing certain billing-adjacent settings. From the GitHub Docs:\n“Custom enterprise roles allow you to create roles for enterprise-level operations, helping you delegate enterprise administrative tasks without granting full enterprise ownership.” — Roles in an enterprise\nThere’s also a related (and easy to confuse) feature called enterprise-defined custom organization roles, which became generally available in February 2026. These are organization roles whose definition is centralized at the enterprise level, then made available to every org for assignment. Org admins can assign them but cannot edit them. Useful for enforcing a consistent role shape across many orgs in a regulated environment — for example, a “Security Auditor” role with the same permissions in every subsidiary of a holding company.\n“Enterprise-defined custom organization roles are now generally available. Enterprise admins can create custom organization roles that are then available to all organizations in the enterprise for assignment.” — GitHub Changelog, February 2026\nThe distinction matters: an enterprise-defined custom org role is still an organization role for purposes of permissions — it just happens to be defined upstream. A custom enterprise role is a fundamentally different beast — it grants enterprise-scope permissions, not repo or org permissions.\nThe decision matrix When a customer or a colleague asks “I need to give X group of people Y level of access to Z scope of repositories,” I run through this in my head:\nDoes the permission set apply to all repositories in the org, including future ones? → Custom organization role with base repo role + additional permissions. One role definition, one team assignment, automatic coverage of new repos. Does the permission set apply to a specific subset of repositories, with a need to keep that subset bounded and explicit? → Custom repository role, assigned per repo. Yes, there is per-repo assignment overhead — that’s the point of using this scope instead of an org role. Is the same role definition needed across many orgs in the enterprise, with consistent permissions everywhere? → Push the org role definition up via enterprise-defined custom organization roles, so each org inherits the same role shape and org admins can only assign, not edit. Custom enterprise roles don’t appear in this matrix because they’re not about repository access — they’re for delegating enterprise-level operations like viewing the enterprise audit log or creating new organizations. If the question on the table is “who gets to do what in our repositories,” custom enterprise roles are the wrong tool entirely. Worth mentioning here only because the UI proximity in the “custom roles” surface area makes them easy to reach for by mistake.\nThe “create the team per repo” pattern is a symptom of having reached for a custom repository role when the situation actually called for a custom organization role. The hint is whether the customer would object to “every current and future repo in the org gets this.” If they wouldn’t object — org role. If they would — repo role, and the per-repo assignment overhead is a feature, not a bug.\nWhat I’d push back on if I heard the recommendation again Three questions I’d raise before accepting “we’ll create the team in each repo”:\nDoes the permission set actually need to be limited to specific repos? If the answer is “no, security engineers need this everywhere,” a custom organization role with the right base + additional permissions is one role + one team assignment instead of N team assignments per repo. What happens when a new repo is created? With a custom org role: it’s automatically covered. With a custom repository role: someone has to remember to assign the team in the new repo, every time. That’s the kind of governance debt that compounds. Is there an enterprise-level standardization need? If yes, push the role definition up to the enterprise via enterprise-defined custom organization roles, so that other orgs in the enterprise inherit the same role shape. The deeper lesson, for me, has been that “custom roles” in GitHub looks like one feature in the UI but is really a family of related features at three different scopes. Knowing which scope solves which problem is the actual governance work. The UI similarity hides the architectural difference, and the architectural difference is the entire point.\nSources About custom organization roles — GitHub Docs About custom repository roles — GitHub Docs Roles in an enterprise — GitHub Docs Creating custom roles in an enterprise — GitHub Docs Enterprise-defined custom organization roles are generally available — GitHub Changelog, Feb 2026 Enterprises can create organization roles for use across their enterprise (preview) — GitHub Changelog, Aug 2025 ",
+  "wordCount" : "1675",
+  "inLanguage": "en",
+  "datePublished": "2026-06-15T00:00:00Z",
+  "dateModified": "2026-06-15T00:00:00Z",
+  "author":{
+    "@type": "Person",
+    "name": "Virginia"
+  },
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "http://localhost:1313/posts/custom-roles-three-levels-one-trap/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Beyond the Defaults",
+    "logo": {
+      "@type": "ImageObject",
+      "url": "http://localhost:1313/favicon.ico"
+    }
+  }
+}
+</script>
+</head>
+<body id="top">
+    <header class="header">
+    <nav class="header-nav">
+        <div class="logo">
+            <a href="http://localhost:1313/" accesskey="h" title="Beyond the Defaults (Alt + H)">Beyond the Defaults</a>
+            <div class="logo-switches">
+                <button id="theme-toggle" class="theme-toggle" accesskey="t" title="(Alt + T)" aria-label="Toggle theme">
+                    <svg class="moon" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                    <svg class="sun" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                </button>
+            </div>
+        </div>
+        <ul id="menu" class="menu">
+            <li>
+                <a href="http://localhost:1313/posts/" title="Posts">
+                    <span>Posts</span>
+                </a>
+            </li>
+            <li>
+                <a href="http://localhost:1313/tags/" title="Tags">
+                    <span>Tags</span>
+                </a>
+            </li>
+            <li>
+                <a href="http://localhost:1313/about/" title="About">
+                    <span>About</span>
+                </a>
+            </li>
+        </ul>
+    </nav>
+</header>
+<main class="main">
+
+<article class="post-single">
+  <header class="post-header">
+    <nav class="breadcrumbs" role="navigation" aria-label="Breadcrumb">
+            <a href="/">Home</a>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right">
+                <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+            <a href="/posts/">Posts</a>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-right">
+        <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+</nav>
+    <h1 class="post-title entry-hint-parent">
+      Custom Roles in GitHub Enterprise: Three Levels and One Common Trap
+    </h1>
+    <div class="post-meta">
+
+<span title='2026-06-15 00:00:00 +0000 UTC'>June 15, 2026</span>&nbsp;·&nbsp;<span>8 min</span>&nbsp;·&nbsp;<span>Virginia</span>
+
+</div>
+  </header> <details class="toc"  open>
+    <summary accesskey="c" title="(Alt + C)">
+        <span class="title">Table of Contents</span>
+    </summary>
+
+    <div class="inner"><nav id="TableOfContents">
+  <ul>
+    <li><a href="#the-three-levels-at-a-glance">The three levels at a glance</a></li>
+    <li><a href="#custom-organization-roles--broader-than-they-look">Custom organization roles — broader than they look</a></li>
+    <li><a href="#custom-repository-roles--surgical-per-repo">Custom repository roles — surgical, per-repo</a></li>
+    <li><a href="#custom-enterprise-roles--the-new-top-level">Custom enterprise roles — the new top-level</a></li>
+    <li><a href="#the-decision-matrix">The decision matrix</a></li>
+    <li><a href="#what-id-push-back-on-if-i-heard-the-recommendation-again">What I&rsquo;d push back on if I heard the recommendation again</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ul>
+</nav>
+    </div>
+</details>
+
+  <div class="post-content md-content"><p>A few weeks ago I was sitting in on a customer call where a colleague made a recommendation that initially sounded reasonable but kept nagging at me afterwards. The customer wanted a small group of security engineers to be able to manage code scanning results and webhooks across a handful of repositories. My colleague&rsquo;s advice: <em>&ldquo;create the team in each repository where you need this role to apply, because the custom role with repo-level permissions only works at assignment at that level.&rdquo;</em></p>
+<p>The advice wasn&rsquo;t wrong — but it was answering a different question than the one I would have asked. The reason the recommendation stuck in my head is that there are actually <strong>three different kinds of custom roles</strong> in GitHub Enterprise, and they have very different scopes. Pick the wrong one and you either over-grant access to the entire organization, or you sentence someone to assigning the role manually across hundreds of repositories every time the team grows. Pick the right one and a single assignment covers exactly what you need.</p>
+<p>This post is the explainer I wish someone had given me when I first encountered this.</p>
+<hr>
+<h2 id="the-three-levels-at-a-glance">The three levels at a glance<a hidden class="anchor" aria-hidden="true" href="#the-three-levels-at-a-glance">#</a></h2>
+<p>GitHub Enterprise lets you define custom roles at three different scopes:</p>
+<table>
+	<thead>
+			<tr>
+					<th>Level</th>
+					<th>Scope of the permissions</th>
+					<th>Where the role lives</th>
+					<th>Who can create it</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><strong>Custom enterprise role</strong></td>
+					<td>Enterprise-level settings (audit log, creating orgs, billing-adjacent)</td>
+					<td>Enterprise account</td>
+					<td>Enterprise owners</td>
+			</tr>
+			<tr>
+					<td><strong>Custom organization role</strong></td>
+					<td>Org settings + (optionally) <strong>all current and future repositories</strong> in that org</td>
+					<td>Organization</td>
+					<td>Org owners (or members with the right base permission)</td>
+			</tr>
+			<tr>
+					<td><strong>Custom repository role</strong></td>
+					<td>A <strong>specific repository&rsquo;s</strong> actions only — issues, PRs, secrets, code scanning, webhooks, etc.</td>
+					<td>Organization (defined once, assigned per repo)</td>
+					<td>Org owners</td>
+			</tr>
+	</tbody>
+</table>
+<p>The trap is that all three are configured under &ldquo;custom roles&rdquo; in the UI, and all three work by inheriting a base role and adding extra permissions on top. The user experience makes them feel similar. But the <strong>scope of where the role applies</strong> is fundamentally different in each case, and that difference is where governance decisions live.</p>
+<hr>
+<h2 id="custom-organization-roles--broader-than-they-look">Custom organization roles — broader than they look<a hidden class="anchor" aria-hidden="true" href="#custom-organization-roles--broader-than-they-look">#</a></h2>
+<p>When I started looking at custom organization roles I assumed they were limited to organization settings — things like &ldquo;view audit log&rdquo; or &ldquo;manage billing.&rdquo; That&rsquo;s how they were originally introduced. But GitHub has since expanded them to <strong>also include repository permissions</strong>, applied across the entire org.</p>
+<p>From the GitHub Docs on custom organization roles:</p>
+<blockquote>
+<p>&ldquo;You can also create a custom organization role that includes permissions for repositories. <strong>Repository permissions grant access to all current and future repositories in the organization.</strong>&rdquo;
+— <a href="https://docs.github.com/en/enterprise-cloud@latest/organizations/managing-peoples-access-to-your-organization-with-roles/about-custom-organization-roles">About custom organization roles</a></p>
+</blockquote>
+<p>The combination works like this: you pick a base repository role (Read, Triage, Write, Maintain, Admin) and you can layer additional permissions on top. The role is then assignable to a team or a user <strong>once</strong>, and it covers every repository in the organization, including ones that don&rsquo;t exist yet.</p>
+<p>This is a big deal for governance. If your security team needs to manage code scanning results across the entire org, a custom <strong>organization</strong> role that combines <code>Triage</code> (base) + <code>delete code scanning results</code> (additional) gets the job done with one role and one team assignment. Add a new repo tomorrow — the role applies automatically.</p>
+<p>The &ldquo;additional repository permissions on a custom organization role&rdquo; capability is currently labeled public preview in the GitHub Docs, so worth verifying it&rsquo;s still where you expect it to be when you read this. The docs themselves note: <em>&ldquo;Adding repository permissions to a custom organization role is currently in public preview and subject to change.&rdquo;</em></p>
+<hr>
+<h2 id="custom-repository-roles--surgical-per-repo">Custom repository roles — surgical, per-repo<a hidden class="anchor" aria-hidden="true" href="#custom-repository-roles--surgical-per-repo">#</a></h2>
+<p>Custom repository roles are different. They&rsquo;re defined at the org level (so the role definition is reusable), but they only apply to <strong>specific repositories you assign them to</strong>. From the docs:</p>
+<blockquote>
+<p>&ldquo;Custom organization roles differ from repository roles by granting permissions across <strong>all</strong> current and future repositories in the organization. Custom repository roles, however, allow you to grant permissions to <strong>specific</strong> repositories within the organization.&rdquo;
+— <a href="https://docs.github.com/en/enterprise-cloud@latest/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/about-custom-repository-roles">About custom repository roles</a></p>
+</blockquote>
+<p>The mechanic: you create the role once, then for each repository where it should apply, you assign it to an individual or a team <strong>at the repository&rsquo;s settings level</strong>. This is the part that triggered my colleague&rsquo;s recommendation. If you want the role on five repos, you assign it five times. If you want it on a thousand repos and you don&rsquo;t already have a team that has access to all of them, you have a real operational problem.</p>
+<p>Custom repository roles are the right tool when:</p>
+<ul>
+<li>The permission set should apply to <strong>a known, bounded subset</strong> of repositories, not the whole org.</li>
+<li>Different repos need <strong>different</strong> permission combinations (e.g., contractors with limited write on repo A, full triage on repo B).</li>
+<li>You need to delegate the assignment decision to <strong>repository admins</strong> rather than centralizing it at the org level.</li>
+</ul>
+<p>They&rsquo;re the wrong tool when you actually want &ldquo;everywhere in the org&rdquo; — that&rsquo;s what custom organization roles are for, and it&rsquo;s the exact mistake that leads to the &ldquo;create the team in each repo&rdquo; workaround.</p>
+<hr>
+<h2 id="custom-enterprise-roles--the-new-top-level">Custom enterprise roles — the new top-level<a hidden class="anchor" aria-hidden="true" href="#custom-enterprise-roles--the-new-top-level">#</a></h2>
+<p>Custom enterprise roles are a more recent addition (still labeled in preview at the time of writing) and they exist at the enterprise account scope. Their permission set is explicitly <strong>not</strong> about repositories — it&rsquo;s about the enterprise-level operations that normally only an enterprise owner can perform. Things like viewing the enterprise audit log, creating new organizations, or managing certain billing-adjacent settings. From the GitHub Docs:</p>
+<blockquote>
+<p>&ldquo;Custom enterprise roles allow you to create roles for enterprise-level operations, helping you delegate enterprise administrative tasks without granting full enterprise ownership.&rdquo;
+— <a href="https://docs.github.com/en/enterprise-cloud@latest/admin/concepts/enterprise-fundamentals/roles-in-an-enterprise">Roles in an enterprise</a></p>
+</blockquote>
+<p>There&rsquo;s also a related (and easy to confuse) feature called <strong>enterprise-defined custom organization roles</strong>, which became generally available in February 2026. These are organization roles whose definition is centralized at the enterprise level, then made available to every org for assignment. Org admins can assign them but cannot edit them. Useful for enforcing a consistent role shape across many orgs in a regulated environment — for example, a &ldquo;Security Auditor&rdquo; role with the same permissions in every subsidiary of a holding company.</p>
+<blockquote>
+<p>&ldquo;Enterprise-defined custom organization roles are now generally available. Enterprise admins can create custom organization roles that are then available to all organizations in the enterprise for assignment.&rdquo;
+— <a href="https://github.blog/changelog/2026-02-23-enterprise-defined-custom-organization-roles-are-generally-available/">GitHub Changelog, February 2026</a></p>
+</blockquote>
+<p>The distinction matters: an enterprise-defined custom org role is still an <strong>organization</strong> role for purposes of permissions — it just happens to be defined upstream. A custom enterprise role is a fundamentally different beast — it grants enterprise-scope permissions, not repo or org permissions.</p>
+<hr>
+<h2 id="the-decision-matrix">The decision matrix<a hidden class="anchor" aria-hidden="true" href="#the-decision-matrix">#</a></h2>
+<p>When a customer or a colleague asks &ldquo;I need to give X group of people Y level of access to Z scope of repositories,&rdquo; I run through this in my head:</p>
+<ol>
+<li><strong>Does the permission set apply to all repositories in the org, including future ones?</strong> → Custom organization role with base repo role + additional permissions. One role definition, one team assignment, automatic coverage of new repos.</li>
+<li><strong>Does the permission set apply to a specific subset of repositories</strong>, with a need to keep that subset bounded and explicit? → Custom repository role, assigned per repo. Yes, there is per-repo assignment overhead — that&rsquo;s the point of using this scope instead of an org role.</li>
+<li><strong>Is the same role definition needed across many orgs in the enterprise</strong>, with consistent permissions everywhere? → Push the org role definition up via enterprise-defined custom organization roles, so each org inherits the same role shape and org admins can only assign, not edit.</li>
+</ol>
+<p>Custom enterprise roles don&rsquo;t appear in this matrix because they&rsquo;re not about repository access — they&rsquo;re for delegating enterprise-level operations like viewing the enterprise audit log or creating new organizations. If the question on the table is &ldquo;who gets to do what in our repositories,&rdquo; custom enterprise roles are the wrong tool entirely. Worth mentioning here only because the UI proximity in the &ldquo;custom roles&rdquo; surface area makes them easy to reach for by mistake.</p>
+<p>The &ldquo;create the team per repo&rdquo; pattern is a symptom of having reached for a custom <strong>repository</strong> role when the situation actually called for a custom <strong>organization</strong> role. The hint is whether the customer would object to &ldquo;every current and future repo in the org gets this.&rdquo; If they wouldn&rsquo;t object — org role. If they would — repo role, and the per-repo assignment overhead is a feature, not a bug.</p>
+<hr>
+<h2 id="what-id-push-back-on-if-i-heard-the-recommendation-again">What I&rsquo;d push back on if I heard the recommendation again<a hidden class="anchor" aria-hidden="true" href="#what-id-push-back-on-if-i-heard-the-recommendation-again">#</a></h2>
+<p>Three questions I&rsquo;d raise before accepting &ldquo;we&rsquo;ll create the team in each repo&rdquo;:</p>
+<ol>
+<li><strong>Does the permission set actually need to be limited to specific repos?</strong> If the answer is &ldquo;no, security engineers need this everywhere,&rdquo; a custom organization role with the right base + additional permissions is one role + one team assignment instead of N team assignments per repo.</li>
+<li><strong>What happens when a new repo is created?</strong> With a custom org role: it&rsquo;s automatically covered. With a custom repository role: someone has to remember to assign the team in the new repo, every time. That&rsquo;s the kind of governance debt that compounds.</li>
+<li><strong>Is there an enterprise-level standardization need?</strong> If yes, push the role definition up to the enterprise via enterprise-defined custom organization roles, so that other orgs in the enterprise inherit the same role shape.</li>
+</ol>
+<p>The deeper lesson, for me, has been that &ldquo;custom roles&rdquo; in GitHub looks like one feature in the UI but is really a family of related features at three different scopes. Knowing which scope solves which problem is the actual governance work. The UI similarity hides the architectural difference, and the architectural difference is the entire point.</p>
+<hr>
+<h2 id="sources">Sources<a hidden class="anchor" aria-hidden="true" href="#sources">#</a></h2>
+<ul>
+<li><a href="https://docs.github.com/en/enterprise-cloud@latest/organizations/managing-peoples-access-to-your-organization-with-roles/about-custom-organization-roles">About custom organization roles</a> — GitHub Docs</li>
+<li><a href="https://docs.github.com/en/enterprise-cloud@latest/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/about-custom-repository-roles">About custom repository roles</a> — GitHub Docs</li>
+<li><a href="https://docs.github.com/en/enterprise-cloud@latest/admin/concepts/enterprise-fundamentals/roles-in-an-enterprise">Roles in an enterprise</a> — GitHub Docs</li>
+<li><a href="https://docs.github.com/en/enterprise-cloud@latest/admin/managing-accounts-and-repositories/managing-roles-in-your-enterprise/create-custom-roles">Creating custom roles in an enterprise</a> — GitHub Docs</li>
+<li><a href="https://github.blog/changelog/2026-02-23-enterprise-defined-custom-organization-roles-are-generally-available/">Enterprise-defined custom organization roles are generally available</a> — GitHub Changelog, Feb 2026</li>
+<li><a href="https://github.blog/changelog/2025-08-21-enterprises-can-create-organization-roles-for-use-across-their-enterprise-and-custom-role-limits-have-been-increased/">Enterprises can create organization roles for use across their enterprise (preview)</a> — GitHub Changelog, Aug 2025</li>
+</ul>
+
+
+  </div>
+
+  <footer class="post-footer">
+    <ul class="post-tags">
+      <li><a href="http://localhost:1313/tags/github-enterprise/">Github-Enterprise</a></li>
+      <li><a href="http://localhost:1313/tags/governance/">Governance</a></li>
+      <li><a href="http://localhost:1313/tags/custom-roles/">Custom-Roles</a></li>
+      <li><a href="http://localhost:1313/tags/platform-engineering/">Platform-Engineering</a></li>
+    </ul>
+
+
+<ul class="share-buttons">
+    <li>
+        <a target="_blank" rel="noopener noreferrer" aria-label="share Custom Roles in GitHub Enterprise: Three Levels and One Common Trap on x"
+            href="https://x.com/intent/tweet/?text=Custom%20Roles%20in%20GitHub%20Enterprise%3a%20Three%20Levels%20and%20One%20Common%20Trap&amp;url=http%3a%2f%2flocalhost%3a1313%2fposts%2fcustom-roles-three-levels-one-trap%2f&amp;hashtags=github-enterprise%2cgovernance%2ccustom-roles%2cplatform-engineering">
+            <svg version="1.1" viewBox="0 0 512 512" xml:space="preserve" height="30px" width="30px" fill="currentColor">
+                <path
+                    d="M512 62.554 L 512 449.446 C 512 483.97 483.97 512 449.446 512 L 62.554 512 C 28.03 512 0 483.97 0 449.446 L 0 62.554 C 0 28.03 28.029 0 62.554 0 L 449.446 0 C 483.971 0 512 28.03 512 62.554 Z M 269.951 190.75 L 182.567 75.216 L 56 75.216 L 207.216 272.95 L 63.9 436.783 L 125.266 436.783 L 235.9 310.383 L 332.567 436.783 L 456 436.783 L 298.367 228.367 L 432.367 75.216 L 371.033 75.216 Z M 127.633 110 L 164.101 110 L 383.481 400.065 L 349.5 400.065 Z" />
+            </svg>
+        </a>
+    </li>
+    <li>
+        <a target="_blank" rel="noopener noreferrer" aria-label="share Custom Roles in GitHub Enterprise: Three Levels and One Common Trap on linkedin"
+            href="https://www.linkedin.com/shareArticle?mini=true&amp;url=http%3a%2f%2flocalhost%3a1313%2fposts%2fcustom-roles-three-levels-one-trap%2f&amp;title=Custom%20Roles%20in%20GitHub%20Enterprise%3a%20Three%20Levels%20and%20One%20Common%20Trap&amp;summary=Custom%20Roles%20in%20GitHub%20Enterprise%3a%20Three%20Levels%20and%20One%20Common%20Trap&amp;source=http%3a%2f%2flocalhost%3a1313%2fposts%2fcustom-roles-three-levels-one-trap%2f">
+            <svg version="1.1" viewBox="0 0 512 512" xml:space="preserve" height="30px" width="30px" fill="currentColor">
+                <path
+                    d="M449.446,0c34.525,0 62.554,28.03 62.554,62.554l0,386.892c0,34.524 -28.03,62.554 -62.554,62.554l-386.892,0c-34.524,0 -62.554,-28.03 -62.554,-62.554l0,-386.892c0,-34.524 28.029,-62.554 62.554,-62.554l386.892,0Zm-288.985,423.278l0,-225.717l-75.04,0l0,225.717l75.04,0Zm270.539,0l0,-129.439c0,-69.333 -37.018,-101.586 -86.381,-101.586c-39.804,0 -57.634,21.891 -67.617,37.266l0,-31.958l-75.021,0c0.995,21.181 0,225.717 0,225.717l75.02,0l0,-126.056c0,-6.748 0.486,-13.492 2.474,-18.315c5.414,-13.475 17.767,-27.434 38.494,-27.434c27.135,0 38.007,20.707 38.007,51.037l0,120.768l75.024,0Zm-307.552,-334.556c-25.674,0 -42.448,16.879 -42.448,39.002c0,21.658 16.264,39.002 41.455,39.002l0.484,0c26.165,0 42.452,-17.344 42.452,-39.002c-0.485,-22.092 -16.241,-38.954 -41.943,-39.002Z" />
+            </svg>
+        </a>
+    </li>
+    <li>
+        <a target="_blank" rel="noopener noreferrer" aria-label="share Custom Roles in GitHub Enterprise: Three Levels and One Common Trap on reddit"
+            href="https://reddit.com/submit?url=http%3a%2f%2flocalhost%3a1313%2fposts%2fcustom-roles-three-levels-one-trap%2f&title=Custom%20Roles%20in%20GitHub%20Enterprise%3a%20Three%20Levels%20and%20One%20Common%20Trap">
+            <svg version="1.1" viewBox="0 0 512 512" xml:space="preserve" height="30px" width="30px" fill="currentColor">
+                <path
+                    d="M449.446,0c34.525,0 62.554,28.03 62.554,62.554l0,386.892c0,34.524 -28.03,62.554 -62.554,62.554l-386.892,0c-34.524,0 -62.554,-28.03 -62.554,-62.554l0,-386.892c0,-34.524 28.029,-62.554 62.554,-62.554l386.892,0Zm-3.446,265.638c0,-22.964 -18.616,-41.58 -41.58,-41.58c-11.211,0 -21.361,4.457 -28.841,11.666c-28.424,-20.508 -67.586,-33.757 -111.204,-35.278l18.941,-89.121l61.884,13.157c0.756,15.734 13.642,28.29 29.56,28.29c16.407,0 29.706,-13.299 29.706,-29.701c0,-16.403 -13.299,-29.702 -29.706,-29.702c-11.666,0 -21.657,6.792 -26.515,16.578l-69.105,-14.69c-1.922,-0.418 -3.939,-0.042 -5.585,1.036c-1.658,1.073 -2.811,2.761 -3.224,4.686l-21.152,99.438c-44.258,1.228 -84.046,14.494 -112.837,35.232c-7.468,-7.164 -17.589,-11.591 -28.757,-11.591c-22.965,0 -41.585,18.616 -41.585,41.58c0,16.896 10.095,31.41 24.568,37.918c-0.639,4.135 -0.99,8.328 -0.99,12.576c0,63.977 74.469,115.836 166.33,115.836c91.861,0 166.334,-51.859 166.334,-115.836c0,-4.218 -0.347,-8.387 -0.977,-12.493c14.564,-6.47 24.735,-21.034 24.735,-38.001Zm-119.474,108.193c-20.27,20.241 -59.115,21.816 -70.534,21.816c-11.428,0 -50.277,-1.575 -70.522,-21.82c-3.007,-3.008 -3.007,-7.882 0,-10.889c3.003,-2.999 7.882,-3.003 10.885,0c12.777,12.781 40.11,17.317 59.637,17.317c19.522,0 46.86,-4.536 59.657,-17.321c3.016,-2.999 7.886,-2.995 10.885,0.008c3.008,3.011 3.003,7.882 -0.008,10.889Zm-5.23,-48.781c-16.373,0 -29.701,-13.324 -29.701,-29.698c0,-16.381 13.328,-29.714 29.701,-29.714c16.378,0 29.706,13.333 29.706,29.714c0,16.374 -13.328,29.698 -29.706,29.698Zm-160.386,-29.702c0,-16.381 13.328,-29.71 29.714,-29.71c16.369,0 29.689,13.329 29.689,29.71c0,16.373 -13.32,29.693 -29.689,29.693c-16.386,0 -29.714,-13.32 -29.714,-29.693Z" />
+            </svg>
+        </a>
+    </li>
+    <li>
+        <a target="_blank" rel="noopener noreferrer" aria-label="share Custom Roles in GitHub Enterprise: Three Levels and One Common Trap on facebook"
+            href="https://facebook.com/sharer/sharer.php?u=http%3a%2f%2flocalhost%3a1313%2fposts%2fcustom-roles-three-levels-one-trap%2f">
+            <svg version="1.1" viewBox="0 0 512 512" xml:space="preserve" height="30px" width="30px" fill="currentColor">
+                <path
+                    d="M449.446,0c34.525,0 62.554,28.03 62.554,62.554l0,386.892c0,34.524 -28.03,62.554 -62.554,62.554l-106.468,0l0,-192.915l66.6,0l12.672,-82.621l-79.272,0l0,-53.617c0,-22.603 11.073,-44.636 46.58,-44.636l36.042,0l0,-70.34c0,0 -32.71,-5.582 -63.982,-5.582c-65.288,0 -107.96,39.569 -107.96,111.204l0,62.971l-72.573,0l0,82.621l72.573,0l0,192.915l-191.104,0c-34.524,0 -62.554,-28.03 -62.554,-62.554l0,-386.892c0,-34.524 28.029,-62.554 62.554,-62.554l386.892,0Z" />
+            </svg>
+        </a>
+    </li>
+    <li>
+        <a target="_blank" rel="noopener noreferrer" aria-label="share Custom Roles in GitHub Enterprise: Three Levels and One Common Trap on whatsapp"
+            href="https://api.whatsapp.com/send?text=Custom%20Roles%20in%20GitHub%20Enterprise%3a%20Three%20Levels%20and%20One%20Common%20Trap%20-%20http%3a%2f%2flocalhost%3a1313%2fposts%2fcustom-roles-three-levels-one-trap%2f">
+            <svg version="1.1" viewBox="0 0 512 512" xml:space="preserve" height="30px" width="30px" fill="currentColor">
+                <path
+                    d="M449.446,0c34.525,0 62.554,28.03 62.554,62.554l0,386.892c0,34.524 -28.03,62.554 -62.554,62.554l-386.892,0c-34.524,0 -62.554,-28.03 -62.554,-62.554l0,-386.892c0,-34.524 28.029,-62.554 62.554,-62.554l386.892,0Zm-58.673,127.703c-33.842,-33.881 -78.847,-52.548 -126.798,-52.568c-98.799,0 -179.21,80.405 -179.249,179.234c-0.013,31.593 8.241,62.428 23.927,89.612l-25.429,92.884l95.021,-24.925c26.181,14.28 55.659,21.807 85.658,21.816l0.074,0c98.789,0 179.206,-80.413 179.247,-179.243c0.018,-47.895 -18.61,-92.93 -52.451,-126.81Zm-126.797,275.782l-0.06,0c-26.734,-0.01 -52.954,-7.193 -75.828,-20.767l-5.441,-3.229l-56.386,14.792l15.05,-54.977l-3.542,-5.637c-14.913,-23.72 -22.791,-51.136 -22.779,-79.287c0.033,-82.142 66.867,-148.971 149.046,-148.971c39.793,0.014 77.199,15.531 105.329,43.692c28.128,28.16 43.609,65.592 43.594,105.4c-0.034,82.149 -66.866,148.983 -148.983,148.984Zm81.721,-111.581c-4.479,-2.242 -26.499,-13.075 -30.604,-14.571c-4.105,-1.495 -7.091,-2.241 -10.077,2.241c-2.986,4.483 -11.569,14.572 -14.182,17.562c-2.612,2.988 -5.225,3.364 -9.703,1.12c-4.479,-2.241 -18.91,-6.97 -36.017,-22.23c-13.314,-11.876 -22.304,-26.542 -24.916,-31.026c-2.612,-4.484 -0.279,-6.908 1.963,-9.14c2.016,-2.007 4.48,-5.232 6.719,-7.847c2.24,-2.615 2.986,-4.484 4.479,-7.472c1.493,-2.99 0.747,-5.604 -0.374,-7.846c-1.119,-2.241 -10.077,-24.288 -13.809,-33.256c-3.635,-8.733 -7.327,-7.55 -10.077,-7.688c-2.609,-0.13 -5.598,-0.158 -8.583,-0.158c-2.986,0 -7.839,1.121 -11.944,5.604c-4.105,4.484 -15.675,15.32 -15.675,37.364c0,22.046 16.048,43.342 18.287,46.332c2.24,2.99 31.582,48.227 76.511,67.627c10.685,4.615 19.028,7.371 25.533,9.434c10.728,3.41 20.492,2.929 28.209,1.775c8.605,-1.285 26.499,-10.833 30.231,-21.295c3.732,-10.464 3.732,-19.431 2.612,-21.298c-1.119,-1.869 -4.105,-2.99 -8.583,-5.232Z" />
+            </svg>
+        </a>
+    </li>
+    <li>
+        <a target="_blank" rel="noopener noreferrer" aria-label="share Custom Roles in GitHub Enterprise: Three Levels and One Common Trap on telegram"
+            href="https://telegram.me/share/url?text=Custom%20Roles%20in%20GitHub%20Enterprise%3a%20Three%20Levels%20and%20One%20Common%20Trap&amp;url=http%3a%2f%2flocalhost%3a1313%2fposts%2fcustom-roles-three-levels-one-trap%2f">
+            <svg version="1.1" xml:space="preserve" viewBox="2 2 28 28" height="30px" width="30px" fill="currentColor">
+                <path
+                    d="M26.49,29.86H5.5a3.37,3.37,0,0,1-2.47-1,3.35,3.35,0,0,1-1-2.47V5.48A3.36,3.36,0,0,1,3,3,3.37,3.37,0,0,1,5.5,2h21A3.38,3.38,0,0,1,29,3a3.36,3.36,0,0,1,1,2.46V26.37a3.35,3.35,0,0,1-1,2.47A3.38,3.38,0,0,1,26.49,29.86Zm-5.38-6.71a.79.79,0,0,0,.85-.66L24.73,9.24a.55.55,0,0,0-.18-.46.62.62,0,0,0-.41-.17q-.08,0-16.53,6.11a.59.59,0,0,0-.41.59.57.57,0,0,0,.43.52l4,1.24,1.61,4.83a.62.62,0,0,0,.63.43.56.56,0,0,0,.4-.17L16.54,20l4.09,3A.9.9,0,0,0,21.11,23.15ZM13.8,20.71l-1.21-4q8.72-5.55,8.78-5.55c.15,0,.23,0,.23.16a.18.18,0,0,1,0,.06s-2.51,2.3-7.52,6.8Z" />
+            </svg>
+        </a>
+    </li>
+    <li>
+        <a target="_blank" rel="noopener noreferrer" aria-label="share Custom Roles in GitHub Enterprise: Three Levels and One Common Trap on ycombinator"
+            href="https://news.ycombinator.com/submitlink?t=Custom%20Roles%20in%20GitHub%20Enterprise%3a%20Three%20Levels%20and%20One%20Common%20Trap&u=http%3a%2f%2flocalhost%3a1313%2fposts%2fcustom-roles-three-levels-one-trap%2f">
+            <svg version="1.1" xml:space="preserve" width="30px" height="30px" viewBox="0 0 512 512" fill="currentColor"
+                xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape">
+                <path
+                    d="M449.446 0C483.971 0 512 28.03 512 62.554L512 449.446C512 483.97 483.97 512 449.446 512L62.554 512C28.03 512 0 483.97 0 449.446L0 62.554C0 28.03 28.029 0 62.554 0L449.446 0ZM183.8767 87.9921H121.8427L230.6673 292.4508V424.0079H281.3328V292.4508L390.1575 87.9921H328.1233L256 238.2489z" />
+            </svg>
+        </a>
+    </li>
+</ul>
+
+  </footer>
+</article>
+    </main>
+    
+<footer class="footer">
+        <span>&copy; 2026 <a href="http://localhost:1313/">Beyond the Defaults</a></span> · 
+
+    
+    
+    <span>
+        Powered by
+        <a href="https://gohugo.io/?utm_source=papermod" rel="noopener" target="_blank">Hugo</a> &
+        <a href="https://github.com/adityatelange/hugo-PaperMod/" rel="noopener" target="_blank">PaperMod</a>
+    </span>
+</footer>
+<a href="#top" id="top-link" class="top-link hidden" aria-label="go to top" title="Go to Top (Alt + G)" accesskey="g">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevrons-up">
+        <polyline points="17 11 12 6 7 11"></polyline>
+        <polyline points="17 18 12 13 7 18"></polyline>
+    </svg>
+</a>
+
+<script>
+    let menu = document.getElementById('menu');
+    if (menu) {
+        
+        const scrollPosition = localStorage.getItem("menu-scroll-position");
+        if (scrollPosition) {
+            menu.scrollLeft = parseInt(scrollPosition, 10);
+        }
+        
+        menu.onscroll = function () {
+            localStorage.setItem("menu-scroll-position", menu.scrollLeft);
+        }
+    }
+
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener("click", function (e) {
+            e.preventDefault();
+            var id = this.getAttribute("href").substr(1);
+            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                document.querySelector(`[id='${decodeURIComponent(id)}']`).scrollIntoView({
+                    behavior: "smooth"
+                });
+            } else {
+                document.querySelector(`[id='${decodeURIComponent(id)}']`).scrollIntoView();
+            }
+            if (id === "top") {
+                history.replaceState(null, null, " ");
+            } else {
+                history.pushState(null, null, `#${id}`);
+            }
+        });
+    });
+
+</script>
+<script>
+    var toplink = document.getElementById("top-link");
+    window.onscroll = function () {
+        const scrollThreshold = window.innerHeight;
+        if (document.body.scrollTop > scrollThreshold || document.documentElement.scrollTop > scrollThreshold) {
+            toplink.classList.remove("hidden");
+        } else {
+            toplink.classList.add("hidden");
+        }
+    };
+
+</script>
+<script>
+    document.getElementById("theme-toggle").addEventListener("click", () => {
+        const html = document.querySelector("html");
+        if (html.dataset.theme === "dark") {
+            html.dataset.theme = 'light';
+            localStorage.setItem("pref-theme", 'light');
+        } else {
+            html.dataset.theme = 'dark';
+            localStorage.setItem("pref-theme", 'dark');
+        }
+    })
+
+</script>
+<script>
+    document.querySelectorAll('pre > code').forEach((codeblock) => {
+        const container = codeblock.parentNode.parentNode;
+
+        const copybutton = document.createElement('button');
+        copybutton.classList.add('copy-code');
+        copybutton.innerHTML = 'copy';
+
+        function copyingDone() {
+            copybutton.innerHTML = 'copied!';
+            setTimeout(() => {
+                copybutton.innerHTML = 'copy';
+            }, 2000);
+        }
+
+        copybutton.addEventListener('click', (cb) => {
+            if ('clipboard' in navigator) {
+                navigator.clipboard.writeText(codeblock.textContent);
+                copyingDone();
+                return;
+            }
+
+            const range = document.createRange();
+            range.selectNodeContents(codeblock);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            try {
+                document.execCommand('copy');
+                copyingDone();
+            } catch (e) { };
+            selection.removeRange(range);
+        });
+
+        if (container.classList.contains("highlight")) {
+            container.appendChild(copybutton);
+        } else if (container.parentNode.firstChild == container) {
+            
+        } else if (codeblock.parentNode.parentNode.parentNode.parentNode.parentNode.nodeName == "TABLE") {
+            
+            codeblock.parentNode.parentNode.parentNode.parentNode.parentNode.appendChild(copybutton);
+        } else {
+            
+            codeblock.parentNode.appendChild(copybutton);
+        }
+    });
+</script>
+</body>
+
+</html>

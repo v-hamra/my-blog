@@ -1,0 +1,90 @@
+/* Beyond the Defaults — Custom Theme */
+
+:root {
+  --theme-bg: #0d1117;
+  --theme-surface: #161b22;
+  --theme-primary: #58a6ff;
+  --theme-secondary: #f0883e;
+  --theme-text: #c9d1d9;
+  --theme-heading: #f0f6fc;
+  --theme-border: #30363d;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.dark {
+  --primary: var(--theme-primary);
+  --secondary: var(--theme-secondary);
+  --theme: var(--theme-bg);
+  --entry: var(--theme-surface);
+  --border: var(--theme-border);
+  --content: var(--theme-text);
+}
+
+/* Accent links */
+.dark .post-content a {
+  color: var(--theme-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.dark .post-content a:hover {
+  color: var(--theme-secondary);
+}
+
+/* Tags styling */
+.dark .post-tags a {
+  background: var(--theme-surface);
+  border: 1px solid var(--theme-border);
+  color: var(--theme-primary);
+  border-radius: 4px;
+  padding: 2px 10px;
+  font-size: 0.85rem;
+}
+
+.dark .post-tags a:hover {
+  background: var(--theme-primary);
+  color: var(--theme-bg);
+}
+
+/* Home info section */
+.dark .first-entry {
+  border: 1px solid var(--theme-border);
+  background: var(--theme-surface);
+}
+
+/* Code blocks */
+.dark .highlight pre {
+  border-radius: 8px;
+  border: 1px solid var(--theme-border);
+}
+
+/* Headings pop */
+.dark h1, .dark h2, .dark h3 {
+  color: var(--theme-heading);
+}
+
+/* Subtle gradient on header */
+.dark header.header {
+  border-bottom: 1px solid var(--theme-border);
+}
+
+/* Post entry cards */
+.dark .post-entry {
+  border: 1px solid var(--theme-border);
+  border-radius: 8px;
+  margin-bottom: 1rem;
+}
+
+.dark .post-entry:hover {
+  border-color: var(--theme-primary);
+  transform: translateY(-2px);
+  transition: all 0.2s ease;
+}
+
+/* Reading time & meta */
+.dark .post-meta {
+  color: #8b949e;
+}

@@ -1,0 +1,77 @@
+baseURL: "https://v-hamra.github.io/my-blog/"
+languageCode: "en-us"
+title: "Beyond the Defaults"
+theme: "PaperMod"
+paginate: 8
+
+params:
+  env: production
+  title: "Beyond the Defaults"
+  description: "Real patterns from real platforms — insights from enterprise advisory engagements"
+  author: "Virginia"
+  DateFormat: "January 2, 2006"
+  defaultTheme: dark
+  ShowReadingTime: true
+  ShowShareButtons: true
+  ShowPostNavLinks: true
+  ShowBreadCrumbs: true
+  ShowCodeCopyButtons: true
+  ShowWordCount: false
+  ShowRssButtonInSectionTermList: true
+  UseHugoToc: true
+  disableSpecial1stPost: false
+  disableScrollToTop: false
+  hidemeta: false
+  hideSummary: false
+  showtoc: true
+  tocopen: false
+
+  homeInfoParams:
+    Title: "Beyond the Defaults"
+    Content: >
+      Real patterns from real platforms.
+      
+      Sharing the challenges, trade-offs, and hard-won insights from enterprise GitHub advisory engagements — governance, migrations, security, and platform engineering at scale.
+
+  socialIcons:
+    - name: github
+      url: "https://github.com/v-hamra"
+    - name: linkedin
+      url: "https://linkedin.com/in/yourprofile"
+
+  assets:
+    favicon: "/favicon.ico"
+    disableFingerprinting: false
+
+  label:
+    text: "Beyond the Defaults"
+    icon: ""
+    iconHeight: 35
+
+menu:
+  main:
+    - identifier: posts
+      name: Posts
+      url: /posts/
+      weight: 10
+    - identifier: tags
+      name: Tags
+      url: /tags/
+      weight: 20
+    - identifier: about
+      name: About
+      url: /about/
+      weight: 30
+
+outputs:
+  home:
+    - HTML
+    - RSS
+    - JSON
+
+markup:
+  highlight:
+    codeFences: true
+    guessSyntax: true
+    lineNos: false
+    style: dracula

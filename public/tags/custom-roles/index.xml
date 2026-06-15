@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Custom-Roles on Beyond the Defaults</title>
+    <link>http://localhost:1313/tags/custom-roles/</link>
+    <description>Recent content in Custom-Roles on Beyond the Defaults</description>
+    <generator>Hugo</generator>
+    <language>en-us</language>
+    <lastBuildDate>Mon, 15 Jun 2026 00:00:00 +0000</lastBuildDate>
+    <atom:link href="http://localhost:1313/tags/custom-roles/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Custom Roles in GitHub Enterprise: Three Levels and One Common Trap</title>
+      <link>http://localhost:1313/posts/custom-roles-three-levels-one-trap/</link>
+      <pubDate>Mon, 15 Jun 2026 00:00:00 +0000</pubDate>
+      <guid>http://localhost:1313/posts/custom-roles-three-levels-one-trap/</guid>
+      <description>There are three different kinds of custom roles in GitHub Enterprise, and they have very different scopes. Pick the wrong one and you either over-grant access or sentence someone to manual assignment across hundreds of repos.</description>
+    </item>
+  </channel>
+</rss>
